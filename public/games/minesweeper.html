@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Minefield</title>
+<link rel="stylesheet" href="frame.css">
+<style>
+  .board {
+    position: relative;
+    display: grid;
+    gap: 4px;
+    padding: 16px;
+  }
+  .cell {
+    width: 40px; height: 40px;
+    border: 0; border-radius: 8px;
+    cursor: pointer;
+    font: 700 18px "Segoe UI", sans-serif;
+    display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(145deg, #1e2648, #161d3a);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.07);
+    color: #fff;
+  }
+  .cell:hover:not(.open) { background: linear-gradient(145deg, #27315c, #1b2346); }
+  .cell.open {
+    background: rgba(255,255,255,0.045);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.05);
+    cursor: default;
+  }
+  .cell.boom { background: #ff4d8d; }
+  .n1 { color: #67e8f9; } .n2 { color: #a3e635; } .n3 { color: #ffd166; }
+  .n4 { color: #ff9f45; } .n5 { color: #ff4d8d; } .n6 { color: #f472b6; }
+  .n7 { color: #c4b5fd; } .n8 { color: #e2e8f0; }
+  .diff { display: flex; gap: 8px; }
+  .diff button {
+    border: 0; cursor: pointer; border-radius: 999px; padding: 7px 16px;
+    font: 600 12px "Segoe UI", sans-serif; letter-spacing: 0.08em;
+    text-transform: uppercase; color: #cdd6f4;
+    background: rgba(255,255,255,0.07);
+  }
+  .diff button.on { background: linear-gradient(135deg, #5cf2d6, #8b7bff); color: #0a0c16; }
+</style>
+</head>
+<body>
+<div class="hud">
+  <span>mines <b id="mines">10</b></span>
+  <span>flags <b id="flags">0</b></span>
+  <span>time <b id="time">0:00</b></span>
+</div>
+
+<div class="diff">
+  <button data-level="easy" class="on">Easy</button>
+  <button data-level="normal">Normal</button>
+  <button data-level="hard">Hard</button>
+</div>
+
+<div class="stage">
+  <div class="board" id="board"></div>
+  <div class="overlay show" id="ov">
+    <h2 id="ovTitle">Minefield</h2>
+    <p id="ovText">Left click reveals &middot; right click flags</p>
+    <button class="btn" id="start">Play</button>
+  </div>
+</div>
+
+<div class="hint">R restarts</div>
+
+<script>
+(function () {
+  var LEVELS = {
+    easy:   { cols: 9,  rows: 9,  mines: 10 },
+    normal: { cols: 12, rows: 12, mines: 22 },
+    hard:   { cols: 16, rows: 14, mines: 42 }
+  };
+
+  var boardEl = document.getElementById('board');
+  var minesEl = document.getElementById('mines');
+  var flagsEl = document.getElementById('flags');
+  var timeEl = document.getElementById('time');
+  var ov = document.getElementById('ov');
+  var ovTitle = document.getElementById('ovTitle');
+  var ovText = document.getElementById('ovText');
+  var startBtn = document.getElementById('start');
+  var diffButtons = document.querySelectorAll('.diff button');
+
+  var level = 'easy';
+  var cfg, grid, cellEls, running, firstClick, flags, revealed, startedAt, timer;
+
+  function fmt(sec) {
+    var m = Math.floor(sec / 60);
+    var s = sec % 60;
+    return m + ':' + (s < 10 ? '0' : '') + s;
+  }
+
+  function tick() {
+    if (!running) { return; }
+    timeEl.textContent = fmt(Math.floor((Date.now() - startedAt) / 1000));
+  }
+
+  function makeGrid() {
+    grid = [];
+    for (var y = 0; y < cfg.rows; y++) {
+      var row = [];
+      for (var x = 0; x < cfg.cols; x++) {
+        row.push({ mine: false, open: false, flag: false, near: 0 });
+      }
+      grid.push(row);
+    }
+  }
+
+  function placeMines(safeX, safeY) {
+    var spots = [];
+    for (var y = 0; y < cfg.rows; y++) {
+      for (var x = 0; x < cfg.cols; x++) {
+        if (Math.abs(x - safeX) <= 1 && Math.abs(y - safeY) <= 1) { continue; }
+        spots.push({ x: x, y: y });
+      }
+    }
+    for (var i = spots.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = spots[i]; spots[i] = spots[j]; spots[j] = t;
+    }
+    var count = Math.min(cfg.mines, spots.length);
+    for (var m = 0; m < count; m++) {
+      grid[spots[m].y][spots[m].x].mine = true;
+    }
+    for (var gy = 0; gy < cfg.rows; gy++) {
+      for (var gx = 0; gx < cfg.cols; gx++) {
+        grid[gy][gx].near = neighbours(gx, gy).filter(function (c) { return c.mine; }).length;
+      }
+    }
+  }
+
+  function neighbours(x, y) {
+    var out = [];
+    for (var dy = -1; dy <= 1; dy++) {
+      for (var dx = -1; dx <= 1; dx++) {
+        if (dx === 0 && dy === 0) { continue; }
+        var nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= cfg.cols || ny >= cfg.rows) { continue; }
+        out.push(grid[ny][nx]);
+      }
+    }
+    return out;
+  }
+
+  function render() {
+    for (var y = 0; y < cfg.rows; y++) {
+      for (var x = 0; x < cfg.cols; x++) {
+        var cell = grid[y][x];
+        var el = cellEls[y * cfg.cols + x];
+        el.className = 'cell';
+        if (cell.open) {
+          el.classList.add('open');
+          if (cell.mine) {
+            el.classList.add('boom');
+            el.textContent = '\u{1F4A5}';
+          } else if (cell.near > 0) {
+            el.classList.add('n' + cell.near);
+            el.textContent = String(cell.near);
+          } else {
+            el.textContent = '';
+          }
+        } else if (cell.flag) {
+          el.textContent = '\u{1F6A9}';
+        } else {
+          el.textContent = '';
+        }
+      }
+    }
+    flagsEl.textContent = flags;
+  }
+
+  function open(x, y) {
+    var cell = grid[y][x];
+    if (cell.open || cell.flag) { return; }
+    cell.open = true;
+    revealed++;
+    if (cell.mine) { return lose(); }
+    if (cell.near === 0) {
+      for (var dy = -1; dy <= 1; dy++) {
+        for (var dx = -1; dx <= 1; dx++) {
+          var nx = x + dx, ny = y + dy;
+          if (nx < 0 || ny < 0 || nx >= cfg.cols || ny >= cfg.rows) { continue; }
+          if (!grid[ny][nx].open) { open(nx, ny); }
+        }
+      }
+    }
+  }
+
+  function lose() {
+    running = false;
+    clearInterval(timer);
+    for (var y = 0; y < cfg.rows; y++) {
+      for (var x = 0; x < cfg.cols; x++) {
+        if (grid[y][x].mine) { grid[y][x].open = true; }
+      }
+    }
+    render();
+    ovTitle.textContent = 'Boom';
+    ovText.textContent = 'You hit a mine.';
+    startBtn.textContent = 'Again';
+    ov.classList.add('show');
+  }
+
+  function checkWin() {
+    var total = cfg.cols * cfg.rows;
+    if (revealed < total - cfg.mines) { return; }
+    running = false;
+    clearInterval(timer);
+    var secs = Math.floor((Date.now() - startedAt) / 1000);
+    ovTitle.textContent = 'Field cleared';
+    ovText.textContent = 'Done in ' + fmt(secs);
+    startBtn.textContent = 'Again';
+    ov.classList.add('show');
+  }
+
+  function onClick(e) {
+    if (!running) { return; }
+    var x = parseInt(e.currentTarget.dataset.x, 10);
+    var y = parseInt(e.currentTarget.dataset.y, 10);
+    if (firstClick) {
+      firstClick = false;
+      placeMines(x, y);
+      startedAt = Date.now();
+      clearInterval(timer);
+      timer = setInterval(tick, 500);
+    }
+    open(x, y);
+    render();
+    if (running) { checkWin(); }
+  }
+
+  function onRight(e) {
+    e.preventDefault();
+    if (!running || firstClick) { return; }
+    var x = parseInt(e.currentTarget.dataset.x, 10);
+    var y = parseInt(e.currentTarget.dataset.y, 10);
+    var cell = grid[y][x];
+    if (cell.open) { return; }
+    cell.flag = !cell.flag;
+    flags += cell.flag ? 1 : -1;
+    render();
+  }
+
+  function build() {
+    cfg = LEVELS[level];
+    boardEl.style.gridTemplateColumns = 'repeat(' + cfg.cols + ', 40px)';
+    boardEl.style.gridTemplateRows = 'repeat(' + cfg.rows + ', 40px)';
+    boardEl.innerHTML = '';
+    cellEls = [];
+    for (var y = 0; y < cfg.rows; y++) {
+      for (var x = 0; x < cfg.cols; x++) {
+        var btn = document.createElement('button');
+        btn.className = 'cell';
+        btn.type = 'button';
+        btn.dataset.x = String(x);
+        btn.dataset.y = String(y);
+        btn.addEventListener('click', onClick);
+        btn.addEventListener('contextmenu', onRight);
+        boardEl.appendChild(btn);
+        cellEls.push(btn);
+      }
+    }
+    minesEl.textContent = cfg.mines;
+  }
+
+  function play() {
+    build();
+    makeGrid();
+    flags = 0;
+    revealed = 0;
+    firstClick = true;
+    running = true;
+    timeEl.textContent = '0:00';
+    clearInterval(timer);
+    render();
+    ov.classList.remove('show');
+  }
+
+  startBtn.addEventListener('click', play);
+
+  Array.prototype.forEach.call(diffButtons, function (b) {
+    b.addEventListener('click', function () {
+      Array.prototype.forEach.call(diffButtons, function (o) { o.classList.remove('on'); });
+      b.classList.add('on');
+      level = b.dataset.level;
+      play();
+    });
+  });
+
+  document.addEventListener('keydown', function (e) {
+    var k = e.key.toLowerCase();
+    if (k === 'r') { play(); return; }
+    if (!running && (k === ' ' || k === 'enter')) { e.preventDefault(); play(); }
+  });
+
+  build();
+  makeGrid();
+  flags = 0;
+  revealed = 0;
+  firstClick = true;
+  render();
+}());
+</script>
+</body>
+</html>

@@ -1,0 +1,95 @@
+/* Shared chrome for every built-in game. */
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: #080a14;
+  color: #e7ecff;
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  overflow: hidden;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 16px;
+  background:
+    radial-gradient(1000px 600px at 20% -10%, rgba(139, 123, 255, 0.22), transparent 60%),
+    radial-gradient(900px 500px at 90% 110%, rgba(92, 242, 214, 0.16), transparent 60%),
+    #080a14;
+}
+
+.hud {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+  justify-content: center;
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #9aa6cc;
+}
+
+.hud b {
+  color: #fff;
+  font-size: 20px;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.stage {
+  position: relative;
+  border-radius: 18px;
+  overflow: hidden;
+  background: rgba(10, 13, 26, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.55);
+}
+
+canvas { display: block; touch-action: none; }
+
+.hint {
+  font-size: 12px;
+  color: #6d79a3;
+  letter-spacing: 0.06em;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: rgba(6, 8, 18, 0.86);
+  backdrop-filter: blur(4px);
+  text-align: center;
+  padding: 20px;
+}
+
+.overlay.show { display: flex; }
+.overlay h2 { margin: 0; font-size: 30px; letter-spacing: 0.04em; }
+.overlay p { margin: 0; color: #9aa6cc; font-size: 14px; }
+
+.btn {
+  margin-top: 6px;
+  border: 0;
+  cursor: pointer;
+  padding: 11px 24px;
+  border-radius: 999px;
+  font: inherit;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #0a0c16;
+  background: linear-gradient(135deg, #5cf2d6, #8b7bff);
+  box-shadow: 0 10px 26px rgba(139, 123, 255, 0.35);
+}
+
+.btn:active { transform: translateY(1px); }

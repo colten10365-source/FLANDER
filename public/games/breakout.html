@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brick Buster</title>
+<link rel="stylesheet" href="frame.css">
+</head>
+<body>
+<div class="hud">
+  <span>score <b id="score">0</b></span>
+  <span>lives <b id="lives">3</b></span>
+  <span>level <b id="level">1</b></span>
+</div>
+
+<div class="stage">
+  <canvas id="c" width="640" height="480"></canvas>
+  <div class="overlay show" id="ov">
+    <h2 id="ovTitle">Brick Buster</h2>
+    <p id="ovText">Mouse or arrow keys move the paddle.</p>
+    <button class="btn" id="start">Play</button>
+  </div>
+</div>
+
+<div class="hint">P pauses &middot; R restarts</div>
+
+<script>
+(function () {
+  var canvas = document.getElementById('c');
+  var ctx = canvas.getContext('2d');
+  var W = canvas.width, H = canvas.height;
+
+  var scoreEl = document.getElementById('score');
+  var livesEl = document.getElementById('lives');
+  var levelEl = document.getElementById('level');
+  var ov = document.getElementById('ov');
+  var ovTitle = document.getElementById('ovTitle');
+  var ovText = document.getElementById('ovText');
+  var startBtn = document.getElementById('start');
+
+  var ROWS = 6, COLS = 11, PAD = 6;
+  var BRICK_W = (W - PAD * (COLS + 1)) / COLS;
+  var BRICK_H = 22;
+  var ROW_COLORS = ['#ff4d8d', '#ff9f45', '#ffd166', '#a3e635', '#5cf2d6', '#8b7bff'];
+
+  var paddle, ball, bricks, score, lives, level, running, paused, launched;
+  var keys = { left: false, right: false };
+
+  function buildBricks() {
+    bricks = [];
+    for (var r = 0; r < ROWS; r++) {
+      for (var c = 0; c < COLS; c++) {
+        bricks.push({
+          x: PAD + c * (BRICK_W + PAD),
+          y: 60 + r * (BRICK_H + PAD),
+          w: BRICK_W,
+          h: BRICK_H,
+          color: ROW_COLORS[r % ROW_COLORS.length],
+          points: (ROWS - r) * 10,
+          alive: true
+        });
+      }
+    }
+  }
+
+  function resetBall() {
+    launched = false;
+    ball = {
+      x: paddle.x + paddle.w / 2,
+      y: paddle.y - 9,
+      r: 8,
+      vx: 0,
+      vy: 0,
+      speed: 5 + (level - 1) * 0.6
+    };
+  }
+
+  function launch() {
+    if (launched) { return; }
+    launched = true;
+    var angle = (-70 + Math.random() * 40) * Math.PI / 180;
+    ball.vx = Math.sin(angle) * ball.speed;
+    ball.vy = -Math.abs(Math.cos(angle)) * ball.speed;
+  }
+
+  function reset(full) {
+    paddle = { x: W / 2 - 55, y: H - 34, w: 110, h: 14, speed: 8 };
+    if (full) {
+      score = 0; lives = 3; level = 1;
+      scoreEl.textContent = '0';
+      livesEl.textContent = '3';
+      levelEl.textContent = '1';
+    }
+    buildBricks();
+    resetBall();
+    paused = false;
+  }
+
+  function nextLevel() {
+    level++;
+    levelEl.textContent = level;
+    paddle.w = Math.max(70, paddle.w - 8);
+    buildBricks();
+    resetBall();
+  }
+
+  function lose() {
+    lives--;
+    livesEl.textContent = lives;
+    if (lives <= 0) {
+      running = false;
+      ovTitle.textContent = 'Game over';
+      ovText.textContent = 'Score ' + score + ' on level ' + level;
+      startBtn.textContent = 'Again';
+      ov.classList.add('show');
+      return;
+    }
+    resetBall();
+  }
+
+  function update() {
+    if (keys.left)  { paddle.x -= paddle.speed; }
+    if (keys.right) { paddle.x += paddle.speed; }
+    paddle.x = Math.max(0, Math.min(W - paddle.w, paddle.x));
+
+    if (!launched) {
+      ball.x = paddle.x + paddle.w / 2;
+      ball.y = paddle.y - ball.r - 1;
+      return;
+    }
+
+    ball.x += ball.vx;
+    ball.y += ball.vy;
+
+    if (ball.x - ball.r < 0) { ball.x = ball.r; ball.vx = Math.abs(ball.vx); }
+    if (ball.x + ball.r > W) { ball.x = W - ball.r; ball.vx = -Math.abs(ball.vx); }
+    if (ball.y - ball.r < 0) { ball.y = ball.r; ball.vy = Math.abs(ball.vy); }
+
+    if (ball.y - ball.r > H) { lose(); return; }
+
+    if (ball.vy > 0 &&
+        ball.y + ball.r >= paddle.y &&
+        ball.y - ball.r <= paddle.y + paddle.h &&
+        ball.x >= paddle.x - ball.r &&
+        ball.x <= paddle.x + paddle.w + ball.r) {
+      var hit = (ball.x - (paddle.x + paddle.w / 2)) / (paddle.w / 2);
+      hit = Math.max(-1, Math.min(1, hit));
+      var angle = hit * (Math.PI / 3);
+      var speed = Math.min(12, Math.hypot(ball.vx, ball.vy) * 1.02);
+      ball.vx = Math.sin(angle) * speed;
+      ball.vy = -Math.abs(Math.cos(angle) * speed);
+      ball.y = paddle.y - ball.r - 1;
+    }
+
+    for (var i = 0; i < bricks.length; i++) {
+      var b = bricks[i];
+      if (!b.alive) { continue; }
+      if (ball.x + ball.r < b.x || ball.x - ball.r > b.x + b.w ||
+          ball.y + ball.r < b.y || ball.y - ball.r > b.y + b.h) { continue; }
+
+      b.alive = false;
+      score += b.points;
+      scoreEl.textContent = score;
+
+      var overlapLeft = (ball.x + ball.r) - b.x;
+      var overlapRight = (b.x + b.w) - (ball.x - ball.r);
+      var overlapTop = (ball.y + ball.r) - b.y;
+      var overlapBottom = (b.y + b.h) - (ball.y - ball.r);
+      var minX = Math.min(overlapLeft, overlapRight);
+      var minY = Math.min(overlapTop, overlapBottom);
+      if (minX < minY) { ball.vx = -ball.vx; } else { ball.vy = -ball.vy; }
+      break;
+    }
+
+    var remaining = bricks.filter(function (b) { return b.alive; }).length;
+    if (remaining === 0) { nextLevel(); }
+  }
+
+  function draw() {
+    ctx.fillStyle = '#0a0d1a';
+    ctx.fillRect(0, 0, W, H);
+
+    var grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, 'rgba(139,123,255,0.10)');
+    grad.addColorStop(1, 'rgba(92,242,214,0.05)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    for (var i = 0; i < bricks.length; i++) {
+      var b = bricks[i];
+      if (!b.alive) { continue; }
+      ctx.fillStyle = b.color;
+      ctx.fillRect(b.x, b.y, b.w, b.h);
+      ctx.fillStyle = 'rgba(255,255,255,0.25)';
+      ctx.fillRect(b.x, b.y, b.w, 4);
+    }
+
+    ctx.save();
+    ctx.shadowColor = '#5cf2d6';
+    ctx.shadowBlur = 18;
+    ctx.fillStyle = '#aefff0';
+    ctx.fillRect(paddle.x, paddle.y, paddle.w, paddle.h);
+    ctx.beginPath();
+    ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
+    ctx.fillStyle = '#fff';
+    ctx.fill();
+    ctx.restore();
+
+    if (!launched && running) {
+      ctx.fillStyle = 'rgba(255,255,255,0.7)';
+      ctx.font = '14px Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('click or press space to launch', W / 2, H / 2);
+    }
+
+    if (paused && running) {
+      ctx.fillStyle = 'rgba(6,8,18,0.72)';
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 28px Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('paused', W / 2, H / 2);
+    }
+  }
+
+  function loop() {
+    if (!running) { return; }
+    if (!paused) { update(); }
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  function play() {
+    reset(true);
+    ov.classList.remove('show');
+    running = true;
+    requestAnimationFrame(loop);
+  }
+
+  startBtn.addEventListener('click', play);
+
+  canvas.addEventListener('mousemove', function (e) {
+    if (!running) { return; }
+    var rect = canvas.getBoundingClientRect();
+    var x = (e.clientX - rect.left) * (W / rect.width);
+    paddle.x = Math.max(0, Math.min(W - paddle.w, x - paddle.w / 2));
+  });
+
+  canvas.addEventListener('touchmove', function (e) {
+    if (!running) { return; }
+    var rect = canvas.getBoundingClientRect();
+    var x = (e.touches[0].clientX - rect.left) * (W / rect.width);
+    paddle.x = Math.max(0, Math.min(W - paddle.w, x - paddle.w / 2));
+    e.preventDefault();
+  }, { passive: false });
+
+  canvas.addEventListener('mousedown', launch);
+  canvas.addEventListener('touchstart', function () { launch(); }, { passive: true });
+
+  document.addEventListener('keydown', function (e) {
+    var k = e.key.toLowerCase();
+    if (['arrowleft','arrowright',' '].indexOf(k) >= 0) { e.preventDefault(); }
+    if (k === 'r') { play(); return; }
+    if (k === 'p' && running) { paused = !paused; return; }
+    if (!running) { if (k === ' ' || k === 'enter') { play(); } return; }
+    if (k === 'arrowleft' || k === 'a') { keys.left = true; }
+    if (k === 'arrowright' || k === 'd') { keys.right = true; }
+    if (k === ' ') { launch(); }
+  });
+
+  document.addEventListener('keyup', function (e) {
+    var k = e.key.toLowerCase();
+    if (k === 'arrowleft' || k === 'a') { keys.left = false; }
+    if (k === 'arrowright' || k === 'd') { keys.right = false; }
+  });
+
+  reset(true);
+  draw();
+}());
+</script>
+</body>
+</html>

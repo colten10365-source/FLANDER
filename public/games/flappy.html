@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jet Dodge</title>
+<link rel="stylesheet" href="frame.css">
+</head>
+<body>
+<div class="hud">
+  <span>score <b id="score">0</b></span>
+  <span>best <b id="best">0</b></span>
+</div>
+
+<div class="stage">
+  <canvas id="c" width="480" height="620"></canvas>
+  <div class="overlay show" id="ov">
+    <h2 id="ovTitle">Jet Dodge</h2>
+    <p id="ovText">Space, click or tap to thrust.</p>
+    <button class="btn" id="start">Play</button>
+  </div>
+</div>
+
+<div class="hint">R restarts</div>
+
+<script>
+(function () {
+  var canvas = document.getElementById('c');
+  var ctx = canvas.getContext('2d');
+  var W = canvas.width, H = canvas.height;
+
+  var scoreEl = document.getElementById('score');
+  var bestEl = document.getElementById('best');
+  var ov = document.getElementById('ov');
+  var ovTitle = document.getElementById('ovTitle');
+  var ovText = document.getElementById('ovText');
+  var startBtn = document.getElementById('start');
+
+  var GRAVITY = 0.42;
+  var THRUST = -7.4;
+  var PIPE_W = 68;
+  var GAP = 160;
+  var SPEED = 2.9;
+
+  var jet, pipes, score, best, running, frame, stars;
+
+  try {
+    best = parseInt(localStorage.getItem('flander.flappy.best') ||
+                    localStorage.getItem('nova.flappy.best') || '0', 10) || 0;
+  } catch (e) { best = 0; }
+  bestEl.textContent = best;
+
+  function makeStars() {
+    stars = [];
+    for (var i = 0; i < 60; i++) {
+      stars.push({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        r: Math.random() * 1.6 + 0.4,
+        s: Math.random() * 0.6 + 0.2
+      });
+    }
+  }
+
+  function reset() {
+    jet = { x: 120, y: H / 2, vy: 0, r: 15 };
+    pipes = [];
+    score = 0;
+    frame = 0;
+    scoreEl.textContent = '0';
+    makeStars();
+    spawnPipe(W + 120);
+    spawnPipe(W + 120 + 240);
+    spawnPipe(W + 120 + 480);
+  }
+
+  function spawnPipe(x) {
+    var margin = 70;
+    var top = margin + Math.random() * (H - GAP - margin * 2);
+    pipes.push({ x: x, top: top, passed: false });
+  }
+
+  function flap() {
+    if (!running) { return; }
+    jet.vy = THRUST;
+  }
+
+  function die() {
+    running = false;
+    if (score > best) {
+      best = score;
+      bestEl.textContent = best;
+      try { localStorage.setItem('flander.flappy.best', String(best)); } catch (e) {}
+    }
+    ovTitle.textContent = 'Crashed';
+    ovText.textContent = 'Score ' + score + ' · best ' + best;
+    startBtn.textContent = 'Again';
+    ov.classList.add('show');
+  }
+
+  function update() {
+    frame++;
+    jet.vy += GRAVITY;
+    jet.y += jet.vy;
+
+    if (jet.y + jet.r > H || jet.y - jet.r < 0) { die(); return; }
+
+    for (var i = 0; i < pipes.length; i++) {
+      var p = pipes[i];
+      p.x -= SPEED + Math.min(1.8, score * 0.02);
+
+      if (!p.passed && p.x + PIPE_W < jet.x - jet.r) {
+        p.passed = true;
+        score++;
+        scoreEl.textContent = score;
+      }
+
+      var withinX = jet.x + jet.r > p.x && jet.x - jet.r < p.x + PIPE_W;
+      if (withinX && (jet.y - jet.r < p.top || jet.y + jet.r > p.top + GAP)) {
+        die();
+        return;
+      }
+    }
+
+    pipes = pipes.filter(function (p) { return p.x + PIPE_W > -10; });
+    var lastX = pipes.length ? pipes[pipes.length - 1].x : 0;
+    if (lastX < W - 200) { spawnPipe(W + 40); }
+
+    for (var s = 0; s < stars.length; s++) {
+      stars[s].x -= stars[s].s;
+      if (stars[s].x < 0) { stars[s].x = W; stars[s].y = Math.random() * H; }
+    }
+  }
+
+  function draw() {
+    var sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#120b2e');
+    sky.addColorStop(1, '#06121f');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    for (var i = 0; i < stars.length; i++) {
+      ctx.beginPath();
+      ctx.arc(stars[i].x, stars[i].y, stars[i].r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    for (var p = 0; p < pipes.length; p++) {
+      var pipe = pipes[p];
+      var grad = ctx.createLinearGradient(pipe.x, 0, pipe.x + PIPE_W, 0);
+      grad.addColorStop(0, '#2fd9b8');
+      grad.addColorStop(1, '#1b8f7c');
+      ctx.fillStyle = grad;
+      ctx.fillRect(pipe.x, 0, PIPE_W, pipe.top);
+      ctx.fillRect(pipe.x, pipe.top + GAP, PIPE_W, H - pipe.top - GAP);
+      ctx.fillStyle = 'rgba(255,255,255,0.22)';
+      ctx.fillRect(pipe.x, pipe.top - 12, PIPE_W, 12);
+      ctx.fillRect(pipe.x, pipe.top + GAP, PIPE_W, 12);
+    }
+
+    ctx.save();
+    ctx.translate(jet.x, jet.y);
+    var tilt = Math.max(-0.5, Math.min(1.0, jet.vy / 12));
+    ctx.rotate(tilt);
+    ctx.shadowColor = '#67e8f9';
+    ctx.shadowBlur = 20;
+    ctx.fillStyle = '#67e8f9';
+    ctx.beginPath();
+    ctx.moveTo(18, 0);
+    ctx.lineTo(-14, -11);
+    ctx.lineTo(-7, 0);
+    ctx.lineTo(-14, 11);
+    ctx.closePath();
+    ctx.fill();
+    if (jet.vy < 0) {
+      ctx.fillStyle = 'rgba(255,159,69,0.9)';
+      ctx.beginPath();
+      ctx.moveTo(-7, 0);
+      ctx.lineTo(-22 - Math.random() * 10, -4);
+      ctx.lineTo(-22 - Math.random() * 10, 4);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    ctx.font = 'bold 44px Segoe UI, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(String(score), W / 2, 70);
+  }
+
+  function loop() {
+    if (!running) { return; }
+    update();
+    if (running) { draw(); }
+    requestAnimationFrame(loop);
+  }
+
+  function play() {
+    reset();
+    ov.classList.remove('show');
+    running = true;
+    requestAnimationFrame(loop);
+  }
+
+  startBtn.addEventListener('click', play);
+  canvas.addEventListener('mousedown', flap);
+  canvas.addEventListener('touchstart', function (e) { e.preventDefault(); flap(); }, { passive: false });
+
+  document.addEventListener('keydown', function (e) {
+    var k = e.key.toLowerCase();
+    if (k === ' ' || k === 'arrowup') { e.preventDefault(); }
+    if (k === 'r') { play(); return; }
+    if (!running) { if (k === ' ' || k === 'enter') { play(); } return; }
+    if (k === ' ' || k === 'arrowup' || k === 'w') { flap(); }
+  });
+
+  reset();
+  draw();
+}());
+</script>
+</body>
+</html>

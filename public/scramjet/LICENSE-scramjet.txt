@@ -1,0 +1,2 @@
+@mercuryworkshop/scramjet 2.1.0 is licensed AGPL-3.0-only per its package.json.
+Source: https://github.com/MercuryWorkshop

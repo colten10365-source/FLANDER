@@ -1,0 +1,150 @@
+/* The decoy screen: a fake learning-site home page shown until Ctrl+Shift+7.
+   Everything here is scoped under .ixl and only displays while the page is
+   locked (html[data-locked], set by js/decoy.js before first paint). */
+
+.ixl { display: none; }
+
+html[data-locked], html[data-locked] body { background: #f6f7f4; }
+
+html[data-locked] .topbar,
+html[data-locked] .layout,
+html[data-locked] .aurora,
+html[data-locked] .scrim,
+html[data-locked] .gate { display: none !important; }
+
+html[data-locked] .ixl {
+  display: block;
+  position: fixed; inset: 0; z-index: 500;
+  overflow-y: auto;
+  background: #f6f7f4;
+  color: #2b2b2b;
+  font-family: "Segoe UI", "Lucida Grande", Arial, sans-serif;
+  font-size: 14px;
+}
+
+.ixl * { box-sizing: border-box; }
+.ixl a { color: inherit; text-decoration: none; cursor: default; }
+.ixl h2, .ixl h3, .ixl .ixl-nav a, .ixl .ixl-cta, .ixl .ixl-member {
+  font-family: Rockwell, "Roboto Slab", "Bookman Old Style", Georgia, serif;
+}
+
+/* ---- header ---- */
+.ixl-top {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr minmax(260px, 460px) 1fr;
+  align-items: center;
+  gap: 16px;
+  padding: 6px max(18px, calc((100% - 1200px) / 2)) 0;
+  background: #55b200;
+}
+.ixl-logo { display: inline-flex; align-items: center; justify-self: start; height: 36px; padding: 0 8px; background: #fff; border-radius: 5px; gap: 5px; }
+.ixl-bars { display: inline-flex; gap: 2px; height: 22px; }
+.ixl-bars i { width: 8px; height: 100%; }
+.ixl-bars i:first-child { background: #0c8ad6; }
+.ixl-bars i:last-child { background: #f7a800; width: 6px; }
+.ixl-logo b { font: 900 25px/1 Arial, sans-serif; letter-spacing: -1px; color: #f2b400; text-shadow: 1px 1px 0 #c98f00; }
+
+.ixl-search {
+  display: flex; align-items: center; height: 38px;
+  border-radius: 999px; background: #fff; overflow: hidden;
+}
+.ixl-search-btn {
+  display: grid; place-items: center;
+  width: 42px; height: 38px; flex: 0 0 42px;
+  color: #fff; background: #58bd2e; border-radius: 999px; font-size: 16px;
+}
+.ixl-search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; padding: 0 10px; font-size: 14px; background: transparent; color: #444; }
+.ixl-search-go { width: 38px; text-align: center; color: #888; font-size: 22px; border-left: 1px solid #ddd; }
+
+.ixl-actions { display: flex; justify-content: flex-end; gap: 12px; }
+.ixl-signin { padding: 8px 16px; border-radius: 4px; color: #fff; background: #0d8fe0; font-size: 15px; }
+.ixl-member { padding: 7px 14px; border-radius: 4px; color: #2f7a00; background: #d9f6bf; font-size: 17px; }
+
+.ixl-nav { grid-column: 1 / -1; display: flex; justify-content: center; gap: 40px; padding: 8px 0 12px; }
+.ixl-nav a { color: #fff; font-size: 21px; }
+
+/* ---- hero ---- */
+.ixl-hero {
+  position: relative;
+  padding: 10px 18px 0;
+  text-align: center;
+  background: linear-gradient(180deg, #b6f2cc 0%, #c9f5d4 45%, #dff7da 100%);
+  overflow: hidden;
+  min-height: 400px;
+}
+.ixl-hero h2 { position: relative; z-index: 2; margin: 0; font-weight: 400; font-size: clamp(26px, 4vw, 40px); color: #1b8fcf; }
+.ixl-hero h2 span, .ixl-hero h2 b { font-weight: 800; }
+.ixl-clouds { position: relative; z-index: 2; display: flex; justify-content: center; align-items: flex-start; gap: 26px; margin-top: 14px; flex-wrap: wrap; }
+.ixl-cloud {
+  position: relative;
+  width: 290px; padding: 22px 22px 26px;
+  background: #fff; border: 1px solid #cbd6f2; border-radius: 120px 130px 110px 120px / 90px 80px 90px 100px;
+  color: #444; line-height: 1.55; font-size: 13.5px;
+}
+.ixl-cloud.mid { width: 330px; padding-top: 28px; }
+.ixl-cloud h3 { margin: 0 0 8px; font-size: 22px; font-weight: 400; line-height: 1.15; color: #1f9a73; }
+.ixl-cloud.mid h3 { color: #7a3fa0; }
+.ixl-cloud:last-child h3 { color: #2a9d54; }
+.ixl-cloud p { margin: 0; }
+.ixl-cloud i { display: block; margin-top: 2px; font-style: normal; font-size: 18px; color: #1a8fd0; font-weight: 700; }
+.ixl-cloud.mid i { color: #7a3fa0; }
+.ixl-cta {
+  position: relative; z-index: 2;
+  display: inline-block; margin: 28px 0 0;
+  padding: 10px 24px; border-radius: 4px;
+  background: #38a800; color: #fff; font-size: 16px;
+}
+.ixl-hills {
+  position: absolute; left: -5%; right: -5%; bottom: 0; height: 120px; z-index: 1;
+  background:
+    radial-gradient(120% 140% at 22% 140%, #52b947 0 46%, transparent 47%),
+    radial-gradient(120% 140% at 85% 150%, #3fa83a 0 44%, transparent 45%),
+    linear-gradient(180deg, transparent 55%, #7fcdea 56%, #7fcdea 100%);
+}
+
+/* ---- body ---- */
+.ixl-body { max-width: 1200px; margin: 0 auto; padding: 28px 18px 60px; }
+.ixl-promos { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 28px; }
+.ixl-promo {
+  display: flex; align-items: center; gap: 18px;
+  padding: 18px 22px; min-height: 130px;
+  background: #dff7d6; border: 1px solid #a8e0a0; border-radius: 60px 30px 30px 60px;
+}
+.ixl-badge {
+  display: grid; place-items: center; flex: 0 0 96px; height: 80px;
+  border-radius: 18px; color: #fff; font: 800 15px/1.1 Arial, sans-serif; text-align: center;
+  background: linear-gradient(145deg, #4a6fd8, #7ad2f0); transform: rotate(-6deg);
+}
+.ixl-badge.alt { background: linear-gradient(145deg, #25b394, #5a3fb0); transform: rotate(4deg); }
+.ixl-promo h3 { margin: 0 0 6px; font-size: 25px; font-weight: 400; color: #1f6b1a; }
+.ixl-promo p { margin: 0 0 8px; font-size: 13px; color: #444; }
+.ixl-promo a { color: #1d8f5a; font-size: 13.5px; }
+
+.ixl-grades { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px 28px; }
+.ixl-grade {
+  position: relative; padding: 18px 20px 14px;
+  background: #fff; border: 1px solid var(--gc, #1b9ab4); border-radius: 4px;
+  min-height: 260px;
+}
+.ixl-grade h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; font-size: 27px; font-weight: 400; color: var(--gc, #1b9ab4); }
+.ixl-grade h3 span {
+  position: relative; left: -34px; margin-right: -26px;
+  display: grid; place-items: center; width: 40px; height: 40px;
+  border-radius: 50%; color: #fff; background: var(--gc, #1b9ab4);
+  font: 700 18px Arial, sans-serif;
+}
+.ixl-grade p { margin: 0 0 12px; padding-bottom: 12px; border-bottom: 1px solid #e6e6e6; color: #555; line-height: 1.5; }
+.ixl-grade dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; margin: 0; font-size: 14px; }
+.ixl-grade dt { color: #444; }
+.ixl-grade dd { margin: 0; text-align: right; color: #1b86c7; font-size: 13.5px; }
+.ixl-grade dd u { text-decoration: none; color: #bbb; margin: 0 6px; }
+.g0 { --gc: #1b9ab4; } .gk { --gc: #f09418; } .g1 { --gc: #4aa80c; }
+.g2 { --gc: #d9461f; } .g3 { --gc: #1b86c7; } .g4 { --gc: #7b3fa8; }
+
+@media (max-width: 900px) {
+  .ixl-top { grid-template-columns: 1fr; justify-items: center; }
+  .ixl-actions, .ixl-logo { justify-self: center; }
+  .ixl-nav { gap: 18px; flex-wrap: wrap; }
+  .ixl-promos, .ixl-grades { grid-template-columns: 1fr; }
+}

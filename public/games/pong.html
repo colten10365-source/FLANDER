@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Volley</title>
+<link rel="stylesheet" href="frame.css">
+</head>
+<body>
+<div class="hud">
+  <span>you <b id="you">0</b></span>
+  <span>cpu <b id="cpu">0</b></span>
+  <span>rally <b id="rally">0</b></span>
+</div>
+
+<div class="stage">
+  <canvas id="c" width="680" height="440"></canvas>
+  <div class="overlay show" id="ov">
+    <h2 id="ovTitle">Volley</h2>
+    <p id="ovText">Mouse or W/S. First to 7 wins.</p>
+    <button class="btn" id="start">Play</button>
+  </div>
+</div>
+
+<div class="hint">P pauses &middot; R restarts</div>
+
+<script>
+(function () {
+  var canvas = document.getElementById('c');
+  var ctx = canvas.getContext('2d');
+  var W = canvas.width, H = canvas.height;
+
+  var youEl = document.getElementById('you');
+  var cpuEl = document.getElementById('cpu');
+  var rallyEl = document.getElementById('rally');
+  var ov = document.getElementById('ov');
+  var ovTitle = document.getElementById('ovTitle');
+  var ovText = document.getElementById('ovText');
+  var startBtn = document.getElementById('start');
+
+  var TARGET = 7;
+  var PADDLE_H = 84, PADDLE_W = 12;
+
+  var player, ai, ball, scoreYou, scoreCpu, rally, running, paused, serveTimer;
+  var keys = { up: false, down: false };
+
+  function reset(full) {
+    player = { x: 22, y: H / 2 - PADDLE_H / 2, speed: 7.5 };
+    ai = { x: W - 22 - PADDLE_W, y: H / 2 - PADDLE_H / 2, speed: 5.6 };
+    if (full) {
+      scoreYou = 0; scoreCpu = 0;
+      youEl.textContent = '0';
+      cpuEl.textContent = '0';
+    }
+    rally = 0;
+    rallyEl.textContent = '0';
+    paused = false;
+    serve(Math.random() < 0.5 ? -1 : 1);
+  }
+
+  function serve(dir) {
+    var angle = (Math.random() * 0.6 - 0.3);
+    ball = {
+      x: W / 2, y: H / 2, r: 8,
+      vx: dir * 5.2 * Math.cos(angle),
+      vy: 5.2 * Math.sin(angle)
+    };
+    serveTimer = 45;
+  }
+
+  function point(who) {
+    if (who === 'you') { scoreYou++; youEl.textContent = scoreYou; }
+    else { scoreCpu++; cpuEl.textContent = scoreCpu; }
+    rally = 0;
+    rallyEl.textContent = '0';
+
+    if (scoreYou >= TARGET || scoreCpu >= TARGET) {
+      running = false;
+      var win = scoreYou > scoreCpu;
+      ovTitle.textContent = win ? 'You win' : 'CPU wins';
+      ovText.textContent = scoreYou + ' – ' + scoreCpu;
+      startBtn.textContent = 'Again';
+      ov.classList.add('show');
+      return;
+    }
+    serve(who === 'you' ? 1 : -1);
+  }
+
+  function hitPaddle(p) {
+    return ball.x - ball.r < p.x + PADDLE_W &&
+           ball.x + ball.r > p.x &&
+           ball.y + ball.r > p.y &&
+           ball.y - ball.r < p.y + PADDLE_H;
+  }
+
+  function bounce(p, dir) {
+    var rel = (ball.y - (p.y + PADDLE_H / 2)) / (PADDLE_H / 2);
+    rel = Math.max(-1, Math.min(1, rel));
+    var speed = Math.min(13, Math.hypot(ball.vx, ball.vy) * 1.06);
+    var angle = rel * (Math.PI / 3.2);
+    ball.vx = dir * Math.abs(Math.cos(angle)) * speed;
+    ball.vy = Math.sin(angle) * speed;
+    ball.x = dir > 0 ? p.x + PADDLE_W + ball.r + 1 : p.x - ball.r - 1;
+    rally++;
+    rallyEl.textContent = rally;
+  }
+
+  function update() {
+    if (keys.up)   { player.y -= player.speed; }
+    if (keys.down) { player.y += player.speed; }
+    player.y = Math.max(0, Math.min(H - PADDLE_H, player.y));
+
+    var target = ball.y - PADDLE_H / 2;
+    if (ball.vx > 0) {
+      var drift = (ai.speed + Math.min(2.4, rally * 0.08));
+      if (ai.y + 2 < target) { ai.y += drift; }
+      else if (ai.y - 2 > target) { ai.y -= drift; }
+    } else {
+      var home = H / 2 - PADDLE_H / 2;
+      ai.y += (home - ai.y) * 0.03;
+    }
+    ai.y = Math.max(0, Math.min(H - PADDLE_H, ai.y));
+
+    if (serveTimer > 0) { serveTimer--; return; }
+
+    ball.x += ball.vx;
+    ball.y += ball.vy;
+
+    if (ball.y - ball.r < 0) { ball.y = ball.r; ball.vy = Math.abs(ball.vy); }
+    if (ball.y + ball.r > H) { ball.y = H - ball.r; ball.vy = -Math.abs(ball.vy); }
+
+    if (ball.vx < 0 && hitPaddle(player)) { bounce(player, 1); }
+    if (ball.vx > 0 && hitPaddle(ai)) { bounce(ai, -1); }
+
+    if (ball.x + ball.r < 0) { point('cpu'); }
+    else if (ball.x - ball.r > W) { point('you'); }
+  }
+
+  function draw() {
+    ctx.fillStyle = '#0a0d1a';
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.setLineDash([10, 14]);
+    ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(W / 2, 0);
+    ctx.lineTo(W / 2, H);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.save();
+    ctx.shadowBlur = 16;
+    ctx.shadowColor = '#a3e635';
+    ctx.fillStyle = '#d7ff8a';
+    ctx.fillRect(player.x, player.y, PADDLE_W, PADDLE_H);
+    ctx.shadowColor = '#ff4d8d';
+    ctx.fillStyle = '#ff9bc2';
+    ctx.fillRect(ai.x, ai.y, PADDLE_W, PADDLE_H);
+    ctx.shadowColor = '#fff';
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    if (serveTimer > 0 && running) {
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      ctx.font = '15px Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('serving...', W / 2, H / 2 - 30);
+    }
+
+    if (paused && running) {
+      ctx.fillStyle = 'rgba(6,8,18,0.72)';
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 28px Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('paused', W / 2, H / 2);
+    }
+  }
+
+  function loop() {
+    if (!running) { return; }
+    if (!paused) { update(); }
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  function play() {
+    reset(true);
+    ov.classList.remove('show');
+    running = true;
+    requestAnimationFrame(loop);
+  }
+
+  startBtn.addEventListener('click', play);
+
+  canvas.addEventListener('mousemove', function (e) {
+    if (!running) { return; }
+    var rect = canvas.getBoundingClientRect();
+    var y = (e.clientY - rect.top) * (H / rect.height);
+    player.y = Math.max(0, Math.min(H - PADDLE_H, y - PADDLE_H / 2));
+  });
+
+  canvas.addEventListener('touchmove', function (e) {
+    if (!running) { return; }
+    var rect = canvas.getBoundingClientRect();
+    var y = (e.touches[0].clientY - rect.top) * (H / rect.height);
+    player.y = Math.max(0, Math.min(H - PADDLE_H, y - PADDLE_H / 2));
+    e.preventDefault();
+  }, { passive: false });
+
+  document.addEventListener('keydown', function (e) {
+    var k = e.key.toLowerCase();
+    if (['arrowup','arrowdown',' '].indexOf(k) >= 0) { e.preventDefault(); }
+    if (k === 'r') { play(); return; }
+    if (k === 'p' && running) { paused = !paused; return; }
+    if (!running) { if (k === ' ' || k === 'enter') { play(); } return; }
+    if (k === 'arrowup' || k === 'w') { keys.up = true; }
+    if (k === 'arrowdown' || k === 's') { keys.down = true; }
+  });
+
+  document.addEventListener('keyup', function (e) {
+    var k = e.key.toLowerCase();
+    if (k === 'arrowup' || k === 'w') { keys.up = false; }
+    if (k === 'arrowdown' || k === 's') { keys.down = false; }
+  });
+
+  reset(true);
+  draw();
+}());
+</script>
+</body>
+</html>

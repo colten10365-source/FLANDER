@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Match Grid</title>
+<link rel="stylesheet" href="frame.css">
+<style>
+  .board {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(6, 84px);
+    grid-template-rows: repeat(4, 84px);
+    gap: 10px;
+    padding: 16px;
+  }
+  .card {
+    border-radius: 14px;
+    border: 0;
+    cursor: pointer;
+    font-size: 36px;
+    display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(145deg, #1a2140, #121732);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08);
+    color: transparent;
+    transition: transform 140ms ease, background 140ms ease;
+  }
+  .card:hover { transform: translateY(-2px); }
+  .card.up {
+    background: linear-gradient(145deg, #2a3570, #1d2550);
+    color: #fff;
+  }
+  .card.done {
+    background: linear-gradient(145deg, #15402f, #0f3326);
+    color: #fff;
+    cursor: default;
+    box-shadow: inset 0 0 0 1px rgba(92,242,214,0.45);
+  }
+</style>
+</head>
+<body>
+<div class="hud">
+  <span>moves <b id="moves">0</b></span>
+  <span>pairs <b id="pairs">0</b>/12</span>
+  <span>time <b id="time">0:00</b></span>
+</div>
+
+<div class="stage">
+  <div class="board" id="board"></div>
+  <div class="overlay show" id="ov">
+    <h2 id="ovTitle">Match Grid</h2>
+    <p id="ovText">Flip two cards. Keep the pairs.</p>
+    <button class="btn" id="start">Play</button>
+  </div>
+</div>
+
+<div class="hint">R restarts</div>
+
+<script>
+(function () {
+  var SYMBOLS = ['\u{1F680}', '\u{1F3AE}', '\u{1F47E}', '\u{1F3B2}', '\u{1F3B8}', '⚡',
+                 '\u{1F525}', '\u{1F3AF}', '\u{1F480}', '\u{1F9CA}', '\u{1F308}', '\u{1F36A}'];
+  var boardEl = document.getElementById('board');
+  var movesEl = document.getElementById('moves');
+  var pairsEl = document.getElementById('pairs');
+  var timeEl = document.getElementById('time');
+  var ov = document.getElementById('ov');
+  var ovTitle = document.getElementById('ovTitle');
+  var ovText = document.getElementById('ovText');
+  var startBtn = document.getElementById('start');
+
+  var deck, flipped, moves, pairs, lock, running, startedAt, timer;
+
+  function shuffle(list) {
+    for (var i = list.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = list[i]; list[i] = list[j]; list[j] = t;
+    }
+    return list;
+  }
+
+  function fmt(sec) {
+    var m = Math.floor(sec / 60);
+    var s = sec % 60;
+    return m + ':' + (s < 10 ? '0' : '') + s;
+  }
+
+  function tick() {
+    if (!running) { return; }
+    timeEl.textContent = fmt(Math.floor((Date.now() - startedAt) / 1000));
+  }
+
+  function build() {
+    boardEl.innerHTML = '';
+    deck = shuffle(SYMBOLS.concat(SYMBOLS).slice());
+    for (var i = 0; i < deck.length; i++) {
+      var btn = document.createElement('button');
+      btn.className = 'card';
+      btn.type = 'button';
+      btn.textContent = deck[i];
+      btn.dataset.index = String(i);
+      btn.addEventListener('click', onFlip);
+      boardEl.appendChild(btn);
+    }
+  }
+
+  function onFlip(e) {
+    if (!running || lock) { return; }
+    var el = e.currentTarget;
+    if (el.classList.contains('up') || el.classList.contains('done')) { return; }
+
+    el.classList.add('up');
+    flipped.push(el);
+
+    if (flipped.length < 2) { return; }
+
+    moves++;
+    movesEl.textContent = moves;
+
+    var a = flipped[0], b = flipped[1];
+    if (a.textContent === b.textContent) {
+      a.classList.remove('up'); a.classList.add('done');
+      b.classList.remove('up'); b.classList.add('done');
+      flipped = [];
+      pairs++;
+      pairsEl.textContent = pairs;
+      if (pairs === SYMBOLS.length) { finish(); }
+      return;
+    }
+
+    lock = true;
+    setTimeout(function () {
+      a.classList.remove('up');
+      b.classList.remove('up');
+      flipped = [];
+      lock = false;
+    }, 620);
+  }
+
+  function finish() {
+    running = false;
+    clearInterval(timer);
+    var secs = Math.floor((Date.now() - startedAt) / 1000);
+    ovTitle.textContent = 'Cleared';
+    ovText.textContent = moves + ' moves in ' + fmt(secs);
+    startBtn.textContent = 'Again';
+    ov.classList.add('show');
+  }
+
+  function play() {
+    build();
+    flipped = [];
+    moves = 0;
+    pairs = 0;
+    lock = false;
+    running = true;
+    startedAt = Date.now();
+    movesEl.textContent = '0';
+    pairsEl.textContent = '0';
+    timeEl.textContent = '0:00';
+    clearInterval(timer);
+    timer = setInterval(tick, 500);
+    ov.classList.remove('show');
+  }
+
+  startBtn.addEventListener('click', play);
+
+  document.addEventListener('keydown', function (e) {
+    var k = e.key.toLowerCase();
+    if (k === 'r') { play(); return; }
+    if (!running && (k === ' ' || k === 'enter')) { e.preventDefault(); play(); }
+  });
+
+  build();
+}());
+</script>
+</body>
+</html>

@@ -1,0 +1,129 @@
+/* flander - opening splash. A full-screen overlay with the name in big letters:
+   each letter snaps out of a blur, a light sweeps across, then the whole thing
+   zooms away. Driven by js/intro.js. Sits above the app and the first-run
+   gate, below the decoy screen. */
+
+.intro {
+  position: fixed; inset: 0; z-index: 400;
+  display: grid; place-items: center;
+  overflow: hidden;
+  background:
+    radial-gradient(70% 55% at 50% 50%, rgba(255, 255, 255, 0.07), transparent 70%),
+    #050507;
+  opacity: 1;
+  transition: opacity 560ms ease;
+  cursor: pointer;
+}
+.intro[hidden] { display: none !important; }
+.intro.leaving { opacity: 0; pointer-events: none; }
+html[data-locked] .intro { display: none !important; }
+
+/* soft colour glow behind the word */
+.intro::before, .intro::after {
+  content: "";
+  position: absolute; left: 50%; top: 50%;
+  width: 70vmin; height: 70vmin;
+  border-radius: 50%;
+  filter: blur(70px);
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.6);
+  animation: intro-glow 2.4s ease-out 0.15s forwards;
+  pointer-events: none;
+}
+.intro::before { background: var(--a); margin-left: -14vmin; }
+.intro::after { background: var(--b); margin-left: 14vmin; animation-delay: 0.3s; }
+
+@keyframes intro-glow {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.5); }
+  45% { opacity: 0.5; }
+  100% { opacity: 0.28; transform: translate(-50%, -50%) scale(1.15); }
+}
+
+.intro-word {
+  position: relative;
+  display: flex;
+  font-size: clamp(54px, 17vw, 230px);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transform: scale(1);
+  animation: intro-zoom 2.55s cubic-bezier(.5, 0, .9, .4) forwards;
+}
+
+.intro-letter {
+  display: inline-block;
+  opacity: 0;
+  background: linear-gradient(180deg, #ffffff 10%, var(--a) 55%, var(--b) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: blur(18px) drop-shadow(0 0 0 transparent);
+  transform: translateY(0.35em) scale(1.5) rotateX(70deg);
+  animation: intro-letter 780ms cubic-bezier(.2, .9, .25, 1) forwards;
+  animation-delay: calc(0.25s + var(--i) * 95ms);
+}
+
+@keyframes intro-letter {
+  0% { opacity: 0; filter: blur(18px); transform: translateY(0.35em) scale(1.5) rotateX(70deg); }
+  60% { opacity: 1; }
+  100% { opacity: 1; filter: blur(0) drop-shadow(0 0 22px rgba(255, 255, 255, 0.35)); transform: none; }
+}
+
+/* the light that runs across the finished word */
+.intro-word::after {
+  content: "";
+  position: absolute; top: -10%; bottom: -10%; left: -30%;
+  width: 24%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.85), transparent);
+  mix-blend-mode: overlay;
+  transform: skewX(-20deg);
+  opacity: 0;
+  animation: intro-sweep 900ms ease-in-out 1.25s forwards;
+  pointer-events: none;
+}
+@keyframes intro-sweep {
+  0% { left: -30%; opacity: 0; }
+  15% { opacity: 1; }
+  100% { left: 120%; opacity: 0; }
+}
+
+/* underline that draws out from the middle */
+.intro-line {
+  position: absolute; left: 50%; bottom: -0.16em;
+  height: 0.035em; width: 0;
+  border-radius: 99px;
+  background: linear-gradient(90deg, transparent, var(--a), var(--b), transparent);
+  transform: translateX(-50%);
+  animation: intro-line 900ms cubic-bezier(.2, .8, .2, 1) 1.0s forwards;
+}
+@keyframes intro-line { to { width: 100%; } }
+
+@keyframes intro-zoom {
+  0%, 62% { transform: scale(1); }
+  100% { transform: scale(1.35); }
+}
+
+.intro-skip {
+  position: absolute; bottom: 22px; left: 0; right: 0;
+  text-align: center;
+  font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.35);
+  opacity: 0;
+  animation: intro-skip 400ms ease 0.9s forwards;
+}
+@keyframes intro-skip { to { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .intro::before, .intro::after, .intro-word, .intro-word::after, .intro-line { animation: none; }
+  .intro-letter { animation: none; opacity: 1; filter: none; transform: none; }
+  .intro-line { width: 100%; }
+}
+html[data-motion="off"] .intro::before,
+html[data-motion="off"] .intro::after,
+html[data-motion="off"] .intro-word,
+html[data-motion="off"] .intro-word::after,
+html[data-motion="off"] .intro-line { animation: none; }
+html[data-motion="off"] .intro-letter { animation: none; opacity: 1; filter: none; transform: none; }
+html[data-motion="off"] .intro-line { width: 100%; }
